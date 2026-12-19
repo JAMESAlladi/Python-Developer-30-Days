@@ -2,26 +2,12 @@
 # Day 30 - Task Management API with SQLite
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
 
 import database
+from models import Task, TaskResponse
 
+# Create FastAPI application
 app = FastAPI(title="Task Management API")
-
-
-# Task validation model
-class Task(BaseModel):
-
-    model_config = ConfigDict(
-        str_strip_whitespace=True
-    )
-
-    title: str = Field(
-        min_length=1,
-        max_length=100
-    )
-
-    completed: bool = False
 
 
 # Handle missing tasks
@@ -36,8 +22,12 @@ def require_task(task):
     return task
 
 
-# Create task
-@app.post("/tasks", status_code=201)
+# 1. Create a new task
+@app.post(
+    "/tasks",
+    status_code=201,
+    response_model=TaskResponse
+)
 def create_task(task: Task):
 
     return database.create_task(
@@ -46,15 +36,21 @@ def create_task(task: Task):
     )
 
 
-# Retrieve all tasks
-@app.get("/tasks")
+# 2. Retrieve all tasks
+@app.get(
+    "/tasks",
+    response_model=list[TaskResponse]
+)
 def list_tasks():
 
     return database.list_tasks()
 
 
-# Retrieve individual task
-@app.get("/tasks/{task_id}")
+# 3. Retrieve individual task
+@app.get(
+    "/tasks/{task_id}",
+    response_model=TaskResponse
+)
 def get_task(task_id: int):
 
     return require_task(
@@ -62,8 +58,11 @@ def get_task(task_id: int):
     )
 
 
-# Update task
-@app.put("/tasks/{task_id}")
+# 4. Update an existing task
+@app.put(
+    "/tasks/{task_id}",
+    response_model=TaskResponse
+)
 def update_task(task_id: int, task: Task):
 
     updated = database.update_task(
@@ -75,7 +74,7 @@ def update_task(task_id: int, task: Task):
     return require_task(updated)
 
 
-# Delete task
+# 5. Delete an existing task
 @app.delete("/tasks/{task_id}")
 def delete_task(task_id: int):
 
