@@ -1,15 +1,15 @@
-# Day 30 - Task Management API
 
-from itertools import count
+# Day 30 - Task Management API with SQLite
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-# 1. Create FastAPI application
+import database
+
 app = FastAPI(title="Task Management API")
 
 
-# 2. Create task model
+# Task validation model
 class Task(BaseModel):
 
     model_config = ConfigDict(
@@ -24,74 +24,67 @@ class Task(BaseModel):
     completed: bool = False
 
 
-# 3. Temporary task storage
-tasks = {}
+# Handle missing tasks
+def require_task(task):
 
-# Generate unique task IDs
-task_ids = count(1)
-
-
-# 4. Check whether a task exists
-def find_task(task_id: int):
-
-    if task_id not in tasks:
+    if task is None:
         raise HTTPException(
             status_code=404,
             detail="Task not found"
         )
 
-    return tasks[task_id]
+    return task
 
 
-# 5. Create a new task
+# Create task
 @app.post("/tasks", status_code=201)
-async def create_task(task: Task):
+def create_task(task: Task):
 
-    task_id = next(task_ids)
-
-    tasks[task_id] = {
-        "id": task_id,
-        **task.model_dump()
-    }
-
-    return tasks[task_id]
+    return database.create_task(
+        task.title,
+        task.completed
+    )
 
 
-# 6. Retrieve all tasks
+# Retrieve all tasks
 @app.get("/tasks")
-async def list_tasks():
+def list_tasks():
 
-    return list(tasks.values())
+    return database.list_tasks()
 
 
-# 7. Retrieve a task by ID
+# Retrieve individual task
 @app.get("/tasks/{task_id}")
-async def get_task(task_id: int):
+def get_task(task_id: int):
 
-    return find_task(task_id)
+    return require_task(
+        database.get_task(task_id)
+    )
 
 
-# 8. Update an existing task
+# Update task
 @app.put("/tasks/{task_id}")
-async def update_task(task_id: int, task: Task):
+def update_task(task_id: int, task: Task):
 
-    find_task(task_id)
+    updated = database.update_task(
+        task_id,
+        task.title,
+        task.completed
+    )
 
-    tasks[task_id] = {
-        "id": task_id,
-        **task.model_dump()
-    }
-
-    return tasks[task_id]
+    return require_task(updated)
 
 
-# 9. Delete a task
+# Delete task
 @app.delete("/tasks/{task_id}")
-async def delete_task(task_id: int):
+def delete_task(task_id: int):
 
-    find_task(task_id)
+    if not database.delete_task(task_id):
 
-    del tasks[task_id]
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
 
     return {
         "message": "Task deleted"
